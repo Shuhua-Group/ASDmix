@@ -1,0 +1,12 @@
+3Anc infer
+Best model:	(A,B)C
+--------------------------------
+(A,B)C	stat:	1.1217950225180227
+(A,C)B	stat:	42.359420234218305
+(B,C)A	stat:	42.677633179364
+--------------------------------------------
+Bootstrapping details
+Bootstrapping support ratio for Best Model:100.0% (100/100)
+--------------------------------------------
+Bootstrapping support ratios:
+(A,B)C:	100.00%	(100/100)

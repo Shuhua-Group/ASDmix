@@ -1,0 +1,24 @@
+4Anc infer: ASD3
+Best model:	SA model: (A,B)C)D
+--------------------------------
+3pop model t-values:
+Group (A,B,C):
+  (A,B)C: tval = -2.2999868521835167
+  (A,C)B: tval = 69.41247009855968
+  (B,C)A: tval = 72.93997926346628
+
+Group (A,B,D):
+  (A,B)D: tval = 1.8500450862925673
+  (A,D)B: tval = 205.5051969432942
+  (B,D)A: tval = -261.0628148187936
+
+Group (A,C,D):
+  (A,C)D: tval = -0.4615870749297198
+  (A,D)C: tval = 69.08613224603144
+  (C,D)A: tval = -84.86000579769356
+
+Group (B,C,D):
+  (B,C)D: tval = -2.681607991129988
+  (B,D)C: tval = 98.04304358138722
+  (C,D)B: tval = 109.64079025818873
+
