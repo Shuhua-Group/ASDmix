@@ -1,6 +1,6 @@
 import numpy as np
 
-from utils import core, asd3, asd3to4, asd4, SAHA
+from utils import core, asd3, asd3to4, asd4, SAHA, selection
 
 
 def build_hapNum_dict(Hap_Index, all_hapNum_dict):
@@ -24,6 +24,9 @@ def infer_topology(n_anc, mode, Hap_Index, all_hapNum_dict, all_m_dict, anc_type
 		return model
 
 	infer_HASA, _ = SAHA.infer_HASA(Num_dict, m)
+	if selection.is_unresolved(infer_HASA):
+		return infer_HASA
+
 	if infer_HASA == "HA model":
 		model, _ = asd4.infer_model(m, NHap, hapNum_dict, anc_type_dict)
 	else:

@@ -1,15 +1,15 @@
 import numpy as np
-from scipy import stats
+from utils import selection
 
 def d3to4(m, hapNum_dict, NHap, anc_type_dict):
 	a1, a2, a3, a4 = m[0], m[1], m[2], m[3]
 	results_d = {}
 	results_p = {} 
 	
-	ABC_C, ABC_B, ABC_A = [], [], []  # 对应(AB)C, (AC)B, (BC)A
-	ABD_D, ABD_B, ABD_A = [], [], []  # 对应(AB)D, (AD)B, (BD)A
-	ACD_D, ACD_C, ACD_A = [], [], []  # 对应(AC)D, (AD)C, (CD)A
-	BCD_B, BCD_C, BCD_D = [], [], []  # 对应(BC)B, (BD)C, (CD)D
+	ABC_C, ABC_B, ABC_A = [], [], []  # (AB)C, (AC)B, (BC)A
+	ABD_D, ABD_B, ABD_A = [], [], []  # (AB)D, (AD)B, (BD)A
+	ACD_D, ACD_C, ACD_A = [], [], []  # (AC)D, (AD)C, (CD)A
+	BCD_B, BCD_C, BCD_D = [], [], []  # (BC)B, (BD)C, (CD)D
 	
 	for i in range(NHap):
 		ab, ac, ad, bc, bd, cd = hapNum_dict[i][0], hapNum_dict[i][1], hapNum_dict[i][2], \
@@ -52,21 +52,20 @@ def d3to4(m, hapNum_dict, NHap, anc_type_dict):
 			BCD_D.append(np.nan)
 	
 	def select_model(d_stats, group1, group2, group3):
-		p_values = []
-		for d_stat in d_stats:
-			valid_data = np.array(d_stat, dtype=float)[~np.isnan(d_stat)]
-			p = stats.ttest_1samp(valid_data, popmean=0)[0] if len(valid_data) >= 2 else 0   ###[0] for t_values
-			p_values.append(p)
-		
-		max_p_idx = np.argmin(np.abs(p_values))   ## min for t_values
-		if max_p_idx == 0:
+		t_values = [selection.one_sample_t_or_nan(d_stat) for d_stat in d_stats]
+
+		best_idx, unresolved_message = selection.select_unique_min_abs(t_values)
+		if best_idx is None:
+			return unresolved_message, t_values
+
+		if best_idx == 0:
 			best_model = f"({group1},{group2}){group3}"
-		elif max_p_idx == 1:
+		elif best_idx == 1:
 			best_model = f"({group1},{group3}){group2}"
 		else:
 			best_model = f"({group2},{group3}){group1}"
 
-		return best_model, p_values
+		return best_model, t_values
 	
 	results_d[(anc_type_dict['A'], anc_type_dict['B'], anc_type_dict['C'])], p_abc = select_model([ABC_C, ABC_B, ABC_A], anc_type_dict['A'], anc_type_dict['B'], anc_type_dict['C'])
 	results_d[(anc_type_dict['A'], anc_type_dict['B'], anc_type_dict['D'])], p_abd = select_model([ABD_D, ABD_B, ABD_A], anc_type_dict['A'], anc_type_dict['B'], anc_type_dict['D'])
@@ -86,9 +85,12 @@ def infer_four_group_model(best_3Anc_models,anc_type_dict):
 	acd_model = best_3Anc_models.get((anc_type_dict['A'], anc_type_dict['C'], anc_type_dict['D']))
 	bcd_model = best_3Anc_models.get((anc_type_dict['B'], anc_type_dict['C'], anc_type_dict['D']))
 	
-	valid_models = [m for m in [abc_model, abd_model, acd_model, bcd_model] if m is not None]
-	if len(valid_models) < 4:
-		return "no suitable"
+	local_models = [abc_model, abd_model, acd_model, bcd_model]
+	unresolved_models = [m for m in local_models if selection.is_unresolved(m)]
+	if unresolved_models:
+		if selection.INSUFFICIENT_HAPLOTYPES in unresolved_models:
+			return selection.INSUFFICIENT_HAPLOTYPES
+		return selection.INDISTINGUISHABLE_TOPOLOGIES
 
 	def find_common_last_group():
 		groups = [anc_type_dict['A'], anc_type_dict['B'], anc_type_dict['C'], anc_type_dict['D']]
@@ -151,21 +153,23 @@ def infer_four_group_model(best_3Anc_models,anc_type_dict):
 	elif ha3:
 		return f"HA model: ({anc_type_dict['A']},{anc_type_dict['D']})({anc_type_dict['B']},{anc_type_dict['C']})"
 
-	return 'no suitable'
+	return selection.INCONSISTENT_TOPOLOGIES
 
 def infer_model(m, hapNum_dict, NHap, anc_type_dict):
-    # [bootstrap] 仅推断模型，不写文件，供 bootstrap 重采样调用
     results_d, results_p = d3to4(m, hapNum_dict, NHap, anc_type_dict)
     model = infer_four_group_model(results_d, anc_type_dict)
     return model, results_d, results_p
 
 def out(m, hapNum_dict, NHap, anc_type_dict,fout):
-    # [bootstrap] 改为调用 infer_model
     infer_model_str, results_d, results_p = infer_model(m, hapNum_dict, NHap, anc_type_dict)
 
     fout.write(f"{'4Anc infer: ASD3'}\n")
+    if selection.is_unresolved(infer_model_str):
+        fout.write(f"{infer_model_str}\n")
+        return infer_model_str, results_d, results_p
+
     fout.write(f"Best model:\t{infer_model_str}\n")
-    fout.write('--------------------------------\n')
+    fout.write('--------------------------------------------\n')
     fout.write("3pop model t-values:\n")
     for group, p_dict in results_p.items():
         group_title = f"Group ({','.join(group)})"
@@ -178,4 +182,3 @@ def out(m, hapNum_dict, NHap, anc_type_dict,fout):
             fout.write(f"  {model}: tval = {p_str}\n")
         fout.write("\n")
     return infer_model_str, results_d, results_p
-
