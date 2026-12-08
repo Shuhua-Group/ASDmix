@@ -4,7 +4,7 @@ import numpy as np
 import math
 from scipy import stats
 
-from utils import core, asd3, asd3to4, asd4, SAHA, bootstrap 
+from utils import core, asd3, asd3to4, asd4, SAHA, bootstrap, selection
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--input", type=str, required=True, \
@@ -52,12 +52,19 @@ elif len(anc_type) == 4:
 	
 	elif args.mode == "asd4":
 		infer_HASA, edge_info = SAHA.infer_HASA(Num_dict,m)
-		if infer_HASA == "HA model":
+		##### Propagate an unresolved HA/SA diagnostic instead of treating it as SA.
+		if selection.is_unresolved(infer_HASA):
+			best_model = infer_HASA
+			fout.write(f"{'4Anc infer: HA/SA diagnostic'}\n")
+			##### Print only the concise error message for unresolved inference.
+			fout.write(f"{best_model}\n")
+		elif infer_HASA == "HA model":
 			best_model, t_values = asd4.out(m,Nhap,all_hapNum_dict,anc_type_dict,fout)	
 		else:
 			best_model, results_d, results_p = asd3to4.out(m,all_hapNum_dict,Nhap,anc_type_dict,fout)
 
-if Nboots > 0 and best_model is not None:
+##### Bootstrap support is not defined when the original model is unresolved.
+if Nboots > 0 and best_model is not None and not selection.is_unresolved(best_model):
 	mode = args.mode if len(anc_type) == 4 else "asd3"
 	support_count, model_count = bootstrap.bootstrapping(
 		Nboots, Hap_Index_all, Nhap, len(anc_type), mode,
